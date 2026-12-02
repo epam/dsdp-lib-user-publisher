@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "user-publisher.fullname" . }}-validation-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "user-publisher.labels" . | nindent 4 }}
+data:
+  application.yml: |-
+    validation:
+      fields:
+      {{- range .Values.validation.fields }}
+        - name: {{ .name }}
+          required: {{ .required }}
+          pattern: {{ .pattern | toYaml }}
+          patternErrorMessage: {{ .patternErrorMessage | toYaml }}
+          presenceErrorMessage: {{ .presenceErrorMessage | toYaml }}
+      {{- end }}
+
+      defaultValidators:
+        katottg:
+          enabled: {{ .Values.validation.defaultValidators.katottg.enabled }}
+        roles:
+          enabled: {{ .Values.validation.defaultValidators.roles.enabled }}
+        customAttributes:
+          enabled: {{ .Values.validation.defaultValidators.customAttributes.enabled }}
+
+      userMapping:
+        usernameFields:
+        {{- range .Values.validation.userMapping.usernameFields }}
+          - {{ . }}
+        {{- end }}

@@ -1,0 +1,164 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Values.userPublisher.jobName }}
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/ignore-healthcheck: "true"
+    argocd.argoproj.io/sync-options: Replace=true,Force=true
+  labels:
+    {{- include "user-publisher.labels" . | nindent 4 }}
+spec:
+  suspend: true
+  template:
+    metadata:
+      annotations:
+        sidecar.istio.io/inject: 'false'
+      labels:
+        {{- include "user-publisher.labels" . | nindent 8 }}
+        collect.logs: "json"
+    spec:
+      serviceAccountName: {{ include "user-publisher.serviceAccountName" . }}
+      restartPolicy: Never
+      {{- if .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- range .Values.global.imagePullSecrets }}
+        - name: {{ . }}
+        {{- end }}
+      {{- end }}
+      containers:
+        - name: publish-users-job
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: S3_TRANSPORT_PROTOCOL
+              value: {{ (urlParse .Values.s3.url).scheme }}
+            - name: S3_HOST
+              value: {{ .Values.s3.url }}
+            - name: S3_USER_IMPORT_BUCKET_NAME
+              value: {{ include "s3.bucketName" (dict "cluster" .Values.clusterName "namespace" .Release.Namespace "nameOverride" .Values.s3.userImportBucket.nameOverride "name" .Values.s3.userImportBucket.name ) | trim }}
+            - name: S3_USER_IMPORT_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.s3.userImportBucket.secretName }}
+                  key: AWS_ACCESS_KEY_ID
+            - name: S3_USER_IMPORT_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.s3.userImportBucket.secretName }}
+                  key: AWS_SECRET_ACCESS_KEY
+            - name: S3_USER_IMPORT_ARCHIVE_BUCKET_NAME
+              value: {{ include "s3.bucketName" (dict "cluster" .Values.clusterName "namespace" .Release.Namespace "nameOverride" .Values.s3.userImportArchiveBucket.nameOverride "name" .Values.s3.userImportArchiveBucket.name ) | trim }}
+            - name: S3_USER_IMPORT_ARCHIVE_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.s3.userImportArchiveBucket.secretName }}
+                  key: AWS_ACCESS_KEY_ID
+            - name: S3_USER_IMPORT_ARCHIVE_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.s3.userImportArchiveBucket.secretName }}
+                  key: AWS_SECRET_ACCESS_KEY
+            - name: KEYCLOAK_URL
+              value: {{ .Values.keycloak.url }}
+            - name: KEYCLOAK_REALM
+              value: "{{ include "keycloak.officerRealm" . }}"
+            - name: CLIENT_ID
+              value: {{ .Values.keycloak.importUsersJobClient.clientName }}
+            - name: CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.keycloak.importUsersJobClient.secretName }}
+                  key: clientSecret
+            - name: USER_ACCESS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.userAccessToken.secretName }}
+                  key: {{ .Values.userAccessToken.key }}
+            - name: BATCH_SIZE
+              value: "{{ .Values.userPublisher.batchSize }}"
+            - name: EDR_CHECK
+              value: "{{ not .Values.portals.officer.individualAccessEnabled }}"
+            - name: VAULT_URL
+              value: {{ .Values.vault.url }}
+            - name: VAULT_KEY
+              value: {{ .Values.vault.decryptionKey }}
+            - name: VAULT_KUBERNETES_PATH
+              value: {{ .Values.vault.kubernetesPath }}-{{ .Values.clusterName }}
+            - name: VAULT_TRANSIT_PATH
+              value: {{ .Values.vault.transitPath }}-{{ .Values.clusterName }}
+            - name: VAULT_DECRYPTION_ROLE
+              value: {{ .Values.vault.decryptionRole }}
+            {{- if .Values.vault.namespace }}
+            - name: VAULT_NAMESPACE
+              value: {{ .Values.vault.namespace }}
+            {{- end }}
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: {{ .Values.kafka.bootstrapServers }}
+            - name: KAFKA_AUDIT_TOPIC
+              value: {{ .Values.clusterName }}-{{ .Release.Namespace }}-audit-events
+            - name: SCHEMA_REGISTRY_URL
+              value: {{ .Values.audit.kafka.schemaRegistryUrl }}
+            - name: KAFKA_SSL_ENABLED
+              value: "{{ .Values.kafka.ssl.enabled }}"
+            {{- if .Values.kafka.ssl.enabled }}
+            - name: KAFKA_USER_KEYSTORE_CERTIFICATE
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.kafka.schemaRegistrySecretName }}
+                  key: user.crt
+            - name: KAFKA_USER_KEYSTORE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.kafka.schemaRegistrySecretName }}
+                  key: user.key
+            - name: KAFKA_CLUSTER_TRUSTSTORE
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.kafka.schemaRegistrySecretName }}
+                  key: ca.crt
+            {{- end }}
+            {{- if .Values.s3.certificateAuthority.private }}
+            - name: AWS_CA_BUNDLE
+              value: "{{ .Values.s3.certificateAuthority.secret.mountPath }}/ca.crt"
+            {{- end }}
+            {{- if .Values.vault.certificateAuthority.private }}
+            - name: VAULT_CA_BUNDLE
+              value: "file:{{ .Values.vault.certificateAuthority.secret.mountPath }}/ca.crt"
+            {{- end }}
+          command:
+            - sh
+            - -c
+            - |
+              java -jar app.jar --id='1' --REQUEST_ID='1'
+          volumeMounts:
+            - name: validation-config
+              mountPath: /app/config
+          {{- if .Values.s3.certificateAuthority.private }}
+            - name: s3-cert
+              mountPath: {{ .Values.s3.certificateAuthority.secret.mountPath }}
+          {{- end }}
+          {{- if .Values.vault.certificateAuthority.private }}
+            - name: vault-cert
+              mountPath: {{ .Values.vault.certificateAuthority.secret.mountPath }}
+          {{- end }}
+      volumes:
+        - name: validation-config
+          configMap:
+            name: {{ include "user-publisher.fullname" . }}-validation-config
+      {{- if .Values.s3.certificateAuthority.private }}
+        - name: s3-cert
+          secret:
+            secretName: {{ .Values.s3.certificateAuthority.secret.name }}
+            items:
+              - key: {{ .Values.s3.certificateAuthority.secret.key }}
+                path: ca.crt
+      {{- end }}
+      {{- if .Values.vault.certificateAuthority.private }}
+        - name: vault-cert
+          secret:
+            secretName: {{ .Values.vault.certificateAuthority.secret.name }}
+            items:
+              - key: {{ .Values.vault.certificateAuthority.secret.key }}
+                path: ca.crt
+      {{- end }}

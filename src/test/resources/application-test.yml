@@ -1,0 +1,33 @@
+validation:
+  fields:
+    - name: edrpou
+      required: true
+      pattern: "^\\d+"
+      patternErrorMessage: "EDRPOU must contain only digits"
+      presenceErrorMessage: "User does not contain EDRPOU"
+
+    - name: drfo
+      required: true
+      pattern: "[ \\p{IsCyrillic}\\p{IsLatin}\\p{Digit}\\-]+"
+      patternErrorMessage: "DRFO contains invalid symbols"
+      presenceErrorMessage: "User does not contain DRFO"
+
+    - name: fullName
+      required: true
+      pattern: "[ '`’\\p{IsCyrillic}\\p{IsLatin}\\p{Digit}\\-]+"
+      patternErrorMessage: "FullName contains invalid symbols"
+      presenceErrorMessage: "User does not contain FullName"
+
+  defaultValidators:
+    katottg:
+      enabled: true
+    roles:
+      enabled: true
+    customAttributes:
+      enabled: true
+
+  userMapping:
+    usernameFields:
+      - fullName
+      - edrpou
+      - drfo

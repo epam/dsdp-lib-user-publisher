@@ -1,0 +1,109 @@
+spring:
+  application:
+    name: user-publisher
+  cloud:
+    vault:
+      uri: ${VAULT_URL}
+      namespace: ${VAULT_NAMESPACE:}
+      authentication: KUBERNETES
+      kubernetes:
+        role: ${VAULT_DECRYPTION_ROLE}
+        kubernetes-path: ${VAULT_KUBERNETES_PATH:kubernetes}
+      ssl:
+        trust-store: ${VAULT_CA_BUNDLE:}
+        trust-store-type: PEM
+    openfeign:
+      httpclient:
+        hc5:
+          enabled: true
+  main:
+    web-application-type: NONE
+  ssl:
+    bundle:
+      pem:
+        aws-ceph:
+          truststore:
+            certificate: ${AWS_CA_BUNDLE:}
+
+user-import-ceph:
+  http-endpoint: ${S3_HOST}
+  bucket: ${S3_USER_IMPORT_BUCKET_NAME}
+  access-key: ${S3_USER_IMPORT_ACCESS_KEY_ID}
+  secret-key: ${S3_USER_IMPORT_SECRET_ACCESS_KEY}
+
+user-import-archive-ceph:
+  http-endpoint: ${S3_HOST}
+  bucket: ${S3_USER_IMPORT_ARCHIVE_BUCKET_NAME}
+  access-key: ${S3_USER_IMPORT_ARCHIVE_ACCESS_KEY_ID}
+  secret-key: ${S3_USER_IMPORT_ARCHIVE_SECRET_ACCESS_KEY}
+
+s3:
+  config:
+    client:
+      protocol: ${S3_TRANSPORT_PROTOCOL}
+    options:
+      pathStyleAccess: true
+
+vault:
+  key: ${VAULT_KEY}
+  transit-path: ${VAULT_TRANSIT_PATH:transit}
+
+keycloak:
+  url: ${KEYCLOAK_URL}
+  realm: ${KEYCLOAK_REALM}
+  clientId: ${CLIENT_ID}
+  clientSecret: ${CLIENT_SECRET}
+  batchSize: ${BATCH_SIZE}
+  
+user:
+  access-token: ${USER_ACCESS_TOKEN}
+
+jobinfo:
+  requestId: ${REQUEST_ID}
+  hostname: publish-users-job
+
+validation:
+  fields: []
+
+  complex:
+    katottg:
+      enabled: false
+    roles:
+      enabled: true
+    customAttributes:
+      enabled: true
+
+  userMapping:
+    usernameFields: []
+    fullNameField: ""
+
+audit:
+  kafka:
+    bootstrap: ${KAFKA_BOOTSTRAP_SERVERS}
+    topic: ${KAFKA_AUDIT_TOPIC}
+    schema-registry:
+      url: ${SCHEMA_REGISTRY_URL}
+      ssl:
+        enabled: ${KAFKA_SSL_ENABLED}
+        keystore-certificate: ${KAFKA_USER_KEYSTORE_CERTIFICATE}
+        keystore-key: ${KAFKA_USER_KEYSTORE_KEY}
+        truststore-certificate: ${KAFKA_CLUSTER_TRUSTSTORE}
+    ssl:
+      enabled: ${KAFKA_SSL_ENABLED}
+      keystore-certificate: ${KAFKA_USER_KEYSTORE_CERTIFICATE}
+      keystore-key: ${KAFKA_USER_KEYSTORE_KEY}
+      truststore-certificate: ${KAFKA_CLUSTER_TRUSTSTORE}
+          
+logging:
+  config: classpath:log4j2-json-console-logger.xml
+  level:
+    com.epam.digital.data.platform.user.feign.KeycloakClient: DEBUG
+
+management:
+  opentelemetry:
+    enabled: false
+
+feign:
+  client:
+    config:
+      default.loggerLevel: BASIC

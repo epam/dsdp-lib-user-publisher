@@ -1,0 +1,91 @@
+global:
+  imagePullSecrets: []
+
+audit:
+  kafka:
+    schemaRegistryUrl: ""
+
+clusterName: ""
+
+fullnameOverride: ""
+
+image:
+  pullPolicy: IfNotPresent
+  repository: user-publisher
+  tag: latest
+
+kafka:
+  bootstrapServers: ""
+  schemaRegistrySecretName: ""
+  ssl:
+    enabled: true
+
+keycloak:
+  importUsersJobClient:
+    clientName: import-users-job
+    secretName: keycloak-client-import-users-job-realm-officer-secret
+  realms:
+    officer: officer-portal
+  url: ""
+
+nameOverride: ""
+
+portals:
+  officer:
+    individualAccessEnabled: false
+
+s3:
+  certificateAuthority:
+    private: false
+    secret:
+      name: ""
+      key: ""
+      mountPath: "/certs/s3"
+  url: ""
+  userImportArchiveBucket:
+    name: user-import-archive
+    nameOverride: ""
+    secretName: user-import-archive
+  userImportBucket:
+    name: user-import
+    nameOverride: ""
+    secretName: user-import
+
+serviceAccount:
+  annotations: {}
+  create: true
+  name: user-publisher
+
+userAccessToken:
+  key: userAccessToken
+  secretName: user-import-access-token
+
+userPublisher:
+  batchSize: 10
+  jobName: publish-users-job
+
+validation:
+  fields: []
+  defaultValidators:
+    katottg:
+      enabled: false
+    roles:
+      enabled: false
+    customAttributes:
+      enabled: false
+  userMapping:
+    usernameFields: []
+
+vault:
+  certificateAuthority:
+    private: false
+    secret:
+      name: ""
+      key: ""
+      mountPath: "/certs/vault"
+  decryptionKey: registry-regulation-management-encryption-key
+  decryptionRole: user-publisher-job-decryption-only-role
+  kubernetesPath: kubernetes
+  namespace: ""
+  transitPath: transit
+  url: ""
