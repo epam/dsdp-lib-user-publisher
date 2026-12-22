@@ -2,7 +2,7 @@
 
 ### Overview
 
-The main purpose of the application is to import users from a csv file to Keycloak. Сsv file, located in Ceph bucket and encrypted with vault.
+The main purpose of the application is to import users from a csv file to Keycloak. CSV file, located in Ceph bucket and encrypted with vault.
 
 The application runs like a kubernetes job. It starts, receives, as command line arguments, the id of the csv file, the access_token of the user who launched 
 the import of users and the request_id that the user sent to start the import of users.

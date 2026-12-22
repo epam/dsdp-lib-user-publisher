@@ -2,7 +2,7 @@
 
 ## Overview
 
-This Java 21 and Spring Boot 4.1.x Maven application runs as a Kubernetes Job to
+This Java 25 and Spring Boot 4.1.x Maven application runs as a Kubernetes Job to
 import users from CSV into Keycloak. It reads the CSV from Ceph, decrypts it
 through Vault, validates the records, skips duplicates, and sends audit events
 through Kafka. The application runs without a web server.
